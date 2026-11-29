@@ -7,5 +7,6 @@ public enum SubmissionStatus {
     WRONG_ANSWER,
     TIME_LIMIT_EXCEEDED,
     RUNTIME_ERROR,
-    COMPILATION_ERROR
+    COMPILATION_ERROR,
+    INTERNAL_ERROR
 }
