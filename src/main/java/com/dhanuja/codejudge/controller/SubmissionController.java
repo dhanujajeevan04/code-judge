@@ -5,6 +5,8 @@ import com.dhanuja.codejudge.model.Problem;
 import com.dhanuja.codejudge.model.Submission;
 import com.dhanuja.codejudge.repository.ProblemRepository;
 import com.dhanuja.codejudge.repository.SubmissionRepository;
+import com.dhanuja.codejudge.repository.TestCaseRepository;
+import com.dhanuja.codejudge.service.JudgeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -17,17 +19,25 @@ public class SubmissionController {
 
     private final ProblemRepository problemRepository;
     private final SubmissionRepository submissionRepository;
+    private final TestCaseRepository testCaseRepository;
+    private final JudgeService judgeService;
 
     @PostMapping
     public Submission submit(@RequestBody SubmissionRequest request) {
         Problem problem = problemRepository.findById(request.problemId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Problem not found"));
 
+        if (testCaseRepository.findByProblemId(problem.getId()).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Problem has no test cases");
+        }
+
         Submission submission = new Submission();
         submission.setProblem(problem);
         submission.setSourceCode(request.sourceCode());
         submission.setLanguage(request.language());
-        return submissionRepository.save(submission);
+        Submission saved = submissionRepository.save(submission);
+
+        return judgeService.judge(saved);
     }
 
     @GetMapping("/{id}")
