@@ -6,11 +6,13 @@ import com.dhanuja.codejudge.model.Submission;
 import com.dhanuja.codejudge.repository.ProblemRepository;
 import com.dhanuja.codejudge.repository.SubmissionRepository;
 import com.dhanuja.codejudge.repository.TestCaseRepository;
-import com.dhanuja.codejudge.service.JudgeService;
+import com.dhanuja.codejudge.service.JudgeQueue;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.util.concurrent.RejectedExecutionException;
 
 @RestController
 @RequestMapping("/api/submissions")
@@ -20,9 +22,10 @@ public class SubmissionController {
     private final ProblemRepository problemRepository;
     private final SubmissionRepository submissionRepository;
     private final TestCaseRepository testCaseRepository;
-    private final JudgeService judgeService;
+    private final JudgeQueue judgeQueue;
 
     @PostMapping
+    @ResponseStatus(HttpStatus.ACCEPTED)
     public Submission submit(@RequestBody SubmissionRequest request) {
         Problem problem = problemRepository.findById(request.problemId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Problem not found"));
@@ -37,7 +40,14 @@ public class SubmissionController {
         submission.setLanguage(request.language());
         Submission saved = submissionRepository.save(submission);
 
-        return judgeService.judge(saved);
+        try {
+            judgeQueue.enqueue(saved.getId());
+        } catch (RejectedExecutionException e) {
+            submissionRepository.delete(saved);
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "Judge queue is full, try again shortly");
+        }
+        return saved;
     }
 
     @GetMapping("/{id}")
