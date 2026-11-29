@@ -4,6 +4,7 @@ import com.dhanuja.codejudge.model.Problem;
 import com.dhanuja.codejudge.model.TestCase;
 import com.dhanuja.codejudge.repository.ProblemRepository;
 import com.dhanuja.codejudge.repository.TestCaseRepository;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -20,7 +21,7 @@ public class TestCaseController {
     private final TestCaseRepository testCaseRepository;
 
     @PostMapping
-    public TestCase addTestCase(@PathVariable Long problemId, @RequestBody TestCase testCase) {
+    public TestCase addTestCase(@PathVariable Long problemId, @Valid @RequestBody TestCase testCase) {
         Problem problem = problemRepository.findById(problemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Problem not found"));
         testCase.setProblem(problem);
@@ -29,6 +30,9 @@ public class TestCaseController {
 
     @GetMapping
     public List<TestCase> getTestCases(@PathVariable Long problemId) {
-        return testCaseRepository.findByProblemId(problemId);
+        if (!problemRepository.existsById(problemId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Problem not found");
+        }
+        return testCaseRepository.findByProblemIdAndSampleTrue(problemId);
     }
 }

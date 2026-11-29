@@ -1,4 +1,10 @@
 package com.dhanuja.codejudge.dto;
 
-public record SubmissionRequest(Long problemId, String sourceCode, String language) {
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+public record SubmissionRequest(
+        @NotNull Long problemId,
+        @NotBlank String sourceCode,
+        @NotBlank String language) {
 }

@@ -7,6 +7,7 @@ import com.dhanuja.codejudge.repository.ProblemRepository;
 import com.dhanuja.codejudge.repository.SubmissionRepository;
 import com.dhanuja.codejudge.repository.TestCaseRepository;
 import com.dhanuja.codejudge.service.JudgeQueue;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -26,7 +27,7 @@ public class SubmissionController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public Submission submit(@RequestBody SubmissionRequest request) {
+    public Submission submit(@Valid @RequestBody SubmissionRequest request) {
         Problem problem = problemRepository.findById(request.problemId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Problem not found"));
 

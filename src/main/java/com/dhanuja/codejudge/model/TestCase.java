@@ -1,10 +1,11 @@
 package com.dhanuja.codejudge.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
 @Getter
@@ -21,9 +22,11 @@ public class TestCase {
     @JoinColumn(name = "problem_id")
     private Problem problem;
 
+    @NotNull
     @Column(columnDefinition = "TEXT")
     private String input;
 
+    @NotNull
     @Column(columnDefinition = "TEXT")
     private String expectedOutput;
 
