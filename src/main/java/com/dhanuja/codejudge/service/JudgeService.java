@@ -10,15 +10,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 @Slf4j
@@ -26,11 +22,9 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class JudgeService {
 
-    private static final String IMAGE = "eclipse-temurin:17-jdk";
-    private static final int MAX_OUTPUT_BYTES = 1_048_576;
-
     private final TestCaseRepository testCaseRepository;
     private final SubmissionRepository submissionRepository;
+    private final CodeExecutor codeExecutor;
 
     public Submission judge(Submission submission) {
         Path dir = null;
@@ -45,7 +39,7 @@ public class JudgeService {
             Files.writeString(dir.resolve("Main.java"), submission.getSourceCode());
 
             // Step 1: compile
-            ProcessResult compile = run(dockerCommand(dir, "javac Main.java"), 60);
+            ExecutionResult compile = codeExecutor.compile(dir);
             if (compile.timedOut()) {
                 log.error("Compile step timed out for submission {}", submission.getId());
                 return finish(submission, SubmissionStatus.INTERNAL_ERROR, null);
@@ -69,9 +63,7 @@ public class JudgeService {
                 Files.writeString(dir.resolve("input.txt"), input);
 
                 long start = System.nanoTime();
-                ProcessResult result = run(
-                        dockerCommand(dir, "timeout " + seconds + " java Main < input.txt"),
-                        seconds + 15);
+                ExecutionResult result = codeExecutor.run(dir, seconds);
                 long elapsedMs = (System.nanoTime() - start) / 1_000_000;
                 slowestMs = Math.max(slowestMs, elapsedMs);
 
@@ -109,46 +101,6 @@ public class JudgeService {
         return submissionRepository.save(submission);
     }
 
-    private List<String> dockerCommand(Path dir, String shellCommand) {
-        return List.of(
-                "docker", "run", "--rm",
-                "--network", "none",
-                "--memory", "512m",
-                "--cpus", "1",
-                "--pids-limit", "64",
-                "-v", dir.toAbsolutePath() + ":/code",
-                "-w", "/code",
-                IMAGE,
-                "sh", "-c", shellCommand);
-    }
-
-    private ProcessResult run(List<String> command, long timeoutSeconds)
-            throws IOException, InterruptedException {
-        File out = File.createTempFile("judge-out-", ".txt");
-        File err = File.createTempFile("judge-err-", ".txt");
-        try {
-            Process process = new ProcessBuilder(command)
-                    .redirectOutput(out)
-                    .redirectError(err)
-                    .start();
-            boolean finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS);
-            if (!finished) {
-                process.destroyForcibly();
-                return new ProcessResult(-1, "", "", true);
-            }
-            return new ProcessResult(process.exitValue(), readLimited(out), readLimited(err), false);
-        } finally {
-            out.delete();
-            err.delete();
-        }
-    }
-
-    private String readLimited(File file) throws IOException {
-        try (InputStream in = Files.newInputStream(file.toPath())) {
-            return new String(in.readNBytes(MAX_OUTPUT_BYTES), StandardCharsets.UTF_8);
-        }
-    }
-
     private void deleteQuietly(Path dir) {
         if (dir == null) {
             return;
@@ -158,8 +110,5 @@ public class JudgeService {
         } catch (IOException ignored) {
             // cleanup is best-effort
         }
-    }
-
-    private record ProcessResult(int exitCode, String stdout, String stderr, boolean timedOut) {
     }
 }
